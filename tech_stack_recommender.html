@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>DecodeLabs — Tech Stack Recommender</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500&display=swap');
+
+  /* ── TOKENS ── */
+  :root {
+    --bg:        #0D0F14;
+    --surface:   #13161E;
+    --panel:     #1A1E2A;
+    --border:    #252A38;
+    --accent:    #4F8EF7;
+    --accent2:   #7C3AED;
+    --highlight: #00E5A0;
+    --warn:      #F7874F;
+    --text:      #E8EAF0;
+    --muted:     #6B7280;
+    --dim:       #374151;
+    --font-head: 'Space Grotesk', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-head);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── GRID BACKGROUND ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(79,142,247,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(79,142,247,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── LAYOUT ── */
+  .app { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: 0 24px 80px; }
+
+  /* ── HEADER ── */
+  header {
+    padding: 40px 0 48px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(79,142,247,0.1);
+    border: 1px solid rgba(79,142,247,0.25);
+    border-radius: 6px;
+    padding: 5px 12px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 0.08em;
+    width: fit-content;
+  }
+  .badge::before { content: '◈'; font-size: 10px; }
+
+  h1 {
+    font-size: clamp(32px, 5vw, 52px);
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+  }
+  h1 em {
+    font-style: normal;
+    background: linear-gradient(135deg, var(--accent), var(--highlight));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .subtitle {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+  }
+
+  /* ── PIPELINE BAR ── */
+  .pipeline {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    margin-bottom: 40px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .pipe-step {
+    flex: 1;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    position: relative;
+    transition: background 0.3s;
+  }
+  .pipe-step + .pipe-step::before {
+    content: '→';
+    position: absolute;
+    left: -10px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--dim);
+    font-size: 14px;
+    z-index: 2;
+  }
+  .pipe-step.active { background: rgba(79,142,247,0.08); }
+  .pipe-step.done   { background: rgba(0,229,160,0.06); }
+  .pipe-num {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+  }
+  .pipe-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .pipe-step.active .pipe-label { color: var(--accent); }
+  .pipe-step.done   .pipe-label { color: var(--highlight); }
+
+  /* ── MAIN GRID ── */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 720px) { .main-grid { grid-template-columns: 1fr; } }
+
+  /* ── PANEL ── */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .panel-head {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .panel-icon {
+    width: 30px; height: 30px;
+    border-radius: 7px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+    background: rgba(79,142,247,0.12);
+  }
+  .panel-title { font-size: 13px; font-weight: 600; letter-spacing: 0.02em; }
+  .panel-body  { padding: 20px; }
+
+  /* ── SKILL INPUT ── */
+  .skill-input-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .skill-input {
+    flex: 1;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .skill-input:focus { border-color: var(--accent); }
+  .skill-input::placeholder { color: var(--muted); }
+
+  .btn {
+    padding: 10px 16px;
+    border-radius: 8px;
+    border: none;
+    font-family: var(--font-head);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+  }
+  .btn-primary:hover { background: #3a7de8; transform: translateY(-1px); }
+  .btn-ghost {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* ── TAGS ── */
+  .tags-area {
+    min-height: 60px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(79,142,247,0.12);
+    border: 1px solid rgba(79,142,247,0.25);
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--accent);
+    animation: tagIn 0.2s ease;
+  }
+  @keyframes tagIn {
+    from { opacity: 0; transform: scale(0.85); }
+    to   { opacity: 1; transform: scale(1); }
+  }
+  .tag-remove {
+    cursor: pointer;
+    color: var(--muted);
+    line-height: 1;
+    font-size: 14px;
+    transition: color 0.15s;
+  }
+  .tag-remove:hover { color: var(--warn); }
+
+  /* ── SUGGESTIONS ── */
+  .suggest-label {
+    font-size: 11px;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    letter-spacing: 0.08em;
+    margin-bottom: 8px;
+  }
+  .suggest-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 20px;
+  }
+  .chip {
+    padding: 4px 10px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: var(--font-mono);
+  }
+  .chip:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(79,142,247,0.07);
+  }
+
+  .run-btn {
+    width: 100%;
+    padding: 14px;
+    font-size: 14px;
+    border-radius: 9px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff;
+    border: none;
+    font-family: var(--font-head);
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: 0.04em;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .run-btn:hover { opacity: 0.9; transform: translateY(-2px); box-shadow: 0 8px 24px rgba(79,142,247,0.3); }
+  .run-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+
+  .counter {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--muted);
+    text-align: right;
+    margin-top: 8px;
+  }
+  .counter.enough { color: var(--highlight); }
+
+  /* ── VECTOR VISUALIZER ── */
+  .vector-panel { grid-column: 1 / -1; }
+  .vector-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+    gap: 4px;
+    max-height: 140px;
+    overflow-y: auto;
+  }
+  .vec-cell {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 5px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    transition: background 0.3s, border-color 0.3s;
+  }
+  .vec-cell.active {
+    background: rgba(79,142,247,0.12);
+    border-color: rgba(79,142,247,0.4);
+  }
+  .vec-term { font-family: var(--font-mono); font-size: 9px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vec-val  { font-family: var(--font-mono); font-size: 10px; font-weight: 500; color: var(--text); }
+  .vec-cell.active .vec-term { color: var(--accent); }
+  .vec-cell.active .vec-val  { color: var(--accent); }
+  .vec-bar {
+    height: 2px;
+    background: var(--border);
+    border-radius: 1px;
+    overflow: hidden;
+  }
+  .vec-bar-fill { height: 100%; background: var(--accent); border-radius: 1px; }
+
+  /* ── RESULTS ── */
+  .results-col { display: flex; flex-direction: column; gap: 14px; }
+
+  .result-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    animation: cardIn 0.35s ease both;
+  }
+  @keyframes cardIn {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .result-card:nth-child(1) { animation-delay: 0.0s; }
+  .result-card:nth-child(2) { animation-delay: 0.1s; }
+  .result-card:nth-child(3) { animation-delay: 0.2s; }
+
+  .result-card.rank-1 { border-color: rgba(0,229,160,0.35); }
+  .result-card.rank-2 { border-color: rgba(79,142,247,0.25); }
+  .result-card.rank-3 { border-color: rgba(124,58,237,0.25); }
+
+  .result-top {
+    padding: 16px 18px 12px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .result-rank {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: rgba(79,142,247,0.12);
+    color: var(--accent);
+    white-space: nowrap;
+  }
+  .rank-1 .result-rank { background: rgba(0,229,160,0.12); color: var(--highlight); }
+  .rank-2 .result-rank { background: rgba(79,142,247,0.12); color: var(--accent); }
+  .rank-3 .result-rank { background: rgba(124,58,237,0.12); color: #a78bfa; }
+
+  .result-title { font-size: 16px; font-weight: 700; flex: 1; }
+
+  /* ── SCORE RING ── */
+  .score-ring { position: relative; width: 52px; height: 52px; flex-shrink: 0; }
+  .score-ring svg { transform: rotate(-90deg); }
+  .score-ring-track { fill: none; stroke: var(--border); stroke-width: 4; }
+  .score-ring-fill  { fill: none; stroke-width: 4; stroke-linecap: round; transition: stroke-dashoffset 0.8s cubic-bezier(.4,0,.2,1); }
+  .score-pct {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .rank-1 .score-ring-fill { stroke: var(--highlight); }
+  .rank-2 .score-ring-fill { stroke: var(--accent); }
+  .rank-3 .score-ring-fill { stroke: #a78bfa; }
+  .rank-1 .score-pct { color: var(--highlight); }
+  .rank-2 .score-pct { color: var(--accent); }
+  .rank-3 .score-pct { color: #a78bfa; }
+
+  .result-body { padding: 0 18px 16px; }
+  .result-section-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    margin-bottom: 6px;
+    text-transform: uppercase;
+  }
+  .skill-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 12px; }
+  .skill-tag {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 4px;
+  }
+  .skill-tag.matched {
+    background: rgba(0,229,160,0.1);
+    border: 1px solid rgba(0,229,160,0.25);
+    color: var(--highlight);
+  }
+  .skill-tag.learn {
+    background: rgba(247,135,79,0.08);
+    border: 1px solid rgba(247,135,79,0.2);
+    color: var(--warn);
+  }
+
+  /* ── FULL TABLE ── */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 8px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  td {
+    padding: 9px 12px;
+    font-size: 13px;
+    border-bottom: 1px solid rgba(37,42,56,0.5);
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(79,142,247,0.04); }
+  .score-bar-cell { width: 140px; }
+  .mini-bar {
+    height: 5px;
+    background: var(--border);
+    border-radius: 3px;
+    overflow: hidden;
+    margin-top: 4px;
+  }
+  .mini-bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    background: linear-gradient(90deg, var(--accent), var(--highlight));
+    transition: width 0.6s ease;
+  }
+  .rank-badge {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  /* ── EMPTY / PLACEHOLDER ── */
+  .placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 48px 24px;
+    text-align: center;
+    color: var(--muted);
+  }
+  .placeholder-icon { font-size: 36px; opacity: 0.4; }
+  .placeholder-text { font-size: 14px; line-height: 1.6; }
+
+  /* ── LOADING ── */
+  .loading {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 40px;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+  .spinner {
+    width: 28px; height: 28px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── COLD START ── */
+  .cold-start-banner {
+    display: none;
+    background: rgba(247,135,79,0.08);
+    border: 1px solid rgba(247,135,79,0.25);
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    font-size: 13px;
+    color: var(--warn);
+    gap: 8px;
+    align-items: flex-start;
+  }
+  .cold-start-banner.visible { display: flex; }
+
+  /* ── TABS ── */
+  .tabs { display: flex; gap: 0; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
+  .tab-btn {
+    padding: 10px 16px;
+    font-size: 12px;
+    font-weight: 600;
+    font-family: var(--font-head);
+    color: var(--muted);
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-bottom: -1px;
+  }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  /* ── FOOTER ── */
+  .footer-info {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 18px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-top: 6px;
+  }
+  .footer-info span { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+  .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--highlight); margin-right: 6px; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- HEADER -->
+  <header>
+    <div class="badge">PROJECT 3 // DECODELABS 2026</div>
+    <h1>The <em>Digital Matchmaker</em></h1>
+    <div class="subtitle">// AI Recommendation Logic · Content-Based Filtering · TF-IDF + Cosine Similarity</div>
+  </header>
+
+  <!-- PIPELINE BAR -->
+  <div class="pipeline" id="pipeline">
+    <div class="pipe-step active" id="pipe-1">
+      <div class="pipe-num">STEP 01</div>
+      <div class="pipe-label">Ingestion</div>
+    </div>
+    <div class="pipe-step" id="pipe-2">
+      <div class="pipe-num">STEP 02</div>
+      <div class="pipe-label">Scoring</div>
+    </div>
+    <div class="pipe-step" id="pipe-3">
+      <div class="pipe-num">STEP 03</div>
+      <div class="pipe-label">Sorting</div>
+    </div>
+    <div class="pipe-step" id="pipe-4">
+      <div class="pipe-num">STEP 04</div>
+      <div class="pipe-label">Filtering</div>
+    </div>
+  </div>
+
+  <div class="main-grid">
+
+    <!-- LEFT: INPUT PANEL -->
+    <div>
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-icon">⌨</div>
+          <div class="panel-title">USER PROFILE — SKILL INGESTION</div>
+        </div>
+        <div class="panel-body">
+
+          <!-- Cold start banner -->
+          <div class="cold-start-banner" id="coldBanner">
+            ⚠ <div><strong>Cold Start Detected.</strong> Add at least 3 skills to build your profile vector. Click suggestions below to get started.</div>
+          </div>
+
+          <!-- Input row -->
+          <div class="skill-input-row">
+            <input
+              class="skill-input"
+              id="skillInput"
+              type="text"
+              placeholder="Type a skill and press Enter…"
+              autocomplete="off"
+            />
+            <button class="btn btn-primary" onclick="addSkillFromInput()">Add</button>
+          </div>
+
+          <!-- Tags -->
+          <div class="tags-area" id="tagsArea">
+            <!-- tags rendered here -->
+          </div>
+
+          <!-- Suggestions -->
+          <div class="suggest-label">// QUICK ADD SUGGESTIONS</div>
+          <div class="suggest-chips" id="suggestionChips"></div>
+
+          <div class="counter" id="skillCounter">0 skills added — need at least 3</div>
+
+          <!-- Run -->
+          <button class="run-btn" id="runBtn" onclick="runEngine()" disabled>
+            <span id="runBtnIcon">▶</span> Run Recommendation Engine
+          </button>
+        </div>
+      </div>
+
+      <!-- VECTOR VISUALIZER -->
+      <div class="panel" style="margin-top:20px">
+        <div class="panel-head">
+          <div class="panel-icon">⊞</div>
+          <div class="panel-title">TF-IDF VECTOR — YOUR PROFILE IN MATH</div>
+        </div>
+        <div class="panel-body">
+          <div id="vectorGrid" class="vector-grid">
+            <div class="placeholder" style="padding:20px;grid-column:1/-1">
+              <div class="placeholder-text" style="font-size:12px;font-family:'JetBrains Mono',monospace">Add skills to see your vector space activate</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: RESULTS -->
+    <div class="results-col">
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-icon">◈</div>
+          <div class="panel-title">RECOMMENDATIONS — TOP-N OUTPUT</div>
+        </div>
+        <div class="panel-body" style="padding:12px 16px">
+
+          <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('top3')">Top 3 Matches</button>
+            <button class="tab-btn" onclick="switchTab('all')">Full Ranking</button>
+          </div>
+
+          <!-- TOP 3 TAB -->
+          <div class="tab-pane active" id="tab-top3">
+            <div class="loading" id="loading">
+              <div class="spinner"></div>
+              <span>// Running similarity engine…</span>
+            </div>
+            <div id="resultsCards">
+              <div class="placeholder">
+                <div class="placeholder-icon">🧠</div>
+                <div class="placeholder-text">Add your skills and run the engine.<br/>The Digital Matchmaker will rank your best career paths.</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- FULL TABLE TAB -->
+          <div class="tab-pane" id="tab-all">
+            <div id="fullTable">
+              <div class="placeholder">
+                <div class="placeholder-icon">📊</div>
+                <div class="placeholder-text">Run the engine first to see the full scoring table.</div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- FOOTER INFO -->
+    <div class="footer-info">
+      <span><span class="dot"></span>Content-Based Filtering · No historical data required</span>
+      <span>Vocabulary: <span id="vocabSize">0</span> dimensions · Roles: 12</span>
+      <span>Algorithm: TF-IDF × Cosine Similarity</span>
+    </div>
+
+  </div><!-- /main-grid -->
+</div><!-- /app -->
+
+<script>
+// ─────────────────────────────────────────────
+// DATASET: Job Roles (raw_skills equivalent)
+// ─────────────────────────────────────────────
+const JOB_ROLES = [
+  { title:"Data Scientist",        tags:["python","machine learning","sql","data analysis","statistics","tensorflow","numpy","pandas","visualization"] },
+  { title:"Backend Developer",     tags:["python","java","sql","apis","django","rest","databases","docker","git"] },
+  { title:"DevOps Engineer",       tags:["aws","docker","kubernetes","ci/cd","linux","automation","git","cloud","shell scripting"] },
+  { title:"Frontend Developer",    tags:["javascript","html","css","react","ui/ux","typescript","git","figma","web design"] },
+  { title:"ML Engineer",           tags:["python","machine learning","tensorflow","deep learning","data pipelines","docker","cloud","apis","numpy"] },
+  { title:"Cloud Architect",       tags:["aws","cloud","kubernetes","networking","security","automation","terraform","ci/cd","linux"] },
+  { title:"Data Engineer",         tags:["python","sql","data pipelines","spark","aws","kafka","databases","cloud","etl"] },
+  { title:"Cybersecurity Analyst", tags:["networking","linux","security","ethical hacking","python","firewalls","cryptography","shell scripting","siem"] },
+  { title:"Full Stack Developer",  tags:["python","javascript","react","sql","apis","docker","git","html","css"] },
+  { title:"AI Research Engineer",  tags:["python","deep learning","machine learning","tensorflow","mathematics","numpy","statistics","research","data analysis"] },
+  { title:"Mobile App Developer",  tags:["java","kotlin","swift","react","ui/ux","apis","git","databases","figma"] },
+  { title:"Systems Administrator", tags:["linux","networking","shell scripting","automation","security","databases","cloud","docker","monitoring"] },
+];
+
+const SUGGESTIONS = [
+  "python","machine learning","sql","aws","docker","javascript",
+  "react","java","linux","tensorflow","kubernetes","deep learning",
+  "data analysis","git","cloud","apis","security","automation","statistics","typescript"
+];
+
+// ─────────────────────────────────────────────
+// STATE
+// ─────────────────────────────────────────────
+let userSkills = [];
+let lastResults = [];
+
+// ─────────────────────────────────────────────
+// VOCABULARY & TF-IDF
+// ─────────────────────────────────────────────
+function buildVocabulary() {
+  const vocab = new Set();
+  JOB_ROLES.forEach(r => r.tags.forEach(t => vocab.add(t.toLowerCase())));
+  return [...vocab].sort();
+}
+const VOCAB = buildVocabulary();
+document.getElementById('vocabSize').textContent = VOCAB.length;
+
+function computeTF(tags) {
+  const count = {};
+  tags.forEach(t => { const k = t.toLowerCase(); count[k] = (count[k]||0)+1; });
+  const total = tags.length;
+  const tf = {};
+  Object.keys(count).forEach(k => tf[k] = count[k] / total);
+  return tf;
+}
+
+function computeIDF() {
+  const n = JOB_ROLES.length;
+  const idf = {};
+  VOCAB.forEach(term => {
+    const docsWithTerm = JOB_ROLES.filter(r => r.tags.map(t=>t.toLowerCase()).includes(term)).length;
+    idf[term] = Math.log(n / (docsWithTerm + 1)) + 1;
+  });
+  return idf;
+}
+const IDF = computeIDF();
+
+function tfidfVector(tags) {
+  const tf = computeTF(tags);
+  return VOCAB.map(term => (tf[term]||0) * (IDF[term]||1));
+}
+
+function cosineSimilarity(a, b) {
+  const dot  = a.reduce((s,v,i) => s + v*b[i], 0);
+  const magA = Math.sqrt(a.reduce((s,v) => s + v*v, 0));
+  const magB = Math.sqrt(b.reduce((s,v) => s + v*v, 0));
+  if (magA === 0 || magB === 0) return 0;
+  return dot / (magA * magB);
+}
+
+// ─────────────────────────────────────────────
+// SKILL MANAGEMENT
+// ─────────────────────────────────────────────
+function addSkill(skill) {
+  const s = skill.trim().toLowerCase();
+  if (!s || userSkills.includes(s)) return;
+  userSkills.push(s);
+  renderTags();
+  renderVectorPreview();
+  updateCounter();
+  updateColdStart();
+}
+
+function removeSkill(skill) {
+  userSkills = userSkills.filter(s => s !== skill);
+  renderTags();
+  renderVectorPreview();
+  updateCounter();
+  updateColdStart();
+}
+
+function addSkillFromInput() {
+  const inp = document.getElementById('skillInput');
+  addSkill(inp.value);
+  inp.value = '';
+  inp.focus();
+}
+
+document.getElementById('skillInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') addSkillFromInput();
+});
+
+function renderTags() {
+  const area = document.getElementById('tagsArea');
+  if (userSkills.length === 0) {
+    area.innerHTML = '';
+    return;
+  }
+  area.innerHTML = userSkills.map(s => `
+    <span class="tag">
+      ${s}
+      <span class="tag-remove" onclick="removeSkill('${s}')">×</span>
+    </span>
+  `).join('');
+}
+
+function updateCounter() {
+  const el = document.getElementById('skillCounter');
+  const n = userSkills.length;
+  const runBtn = document.getElementById('runBtn');
+  if (n === 0) {
+    el.textContent = '0 skills added — need at least 3';
+    el.className = 'counter';
+    runBtn.disabled = true;
+  } else if (n < 3) {
+    el.textContent = `${n} skill${n>1?'s':''} added — need ${3-n} more`;
+    el.className = 'counter';
+    runBtn.disabled = true;
+  } else {
+    el.textContent = `✓ ${n} skills — ready to match`;
+    el.className = 'counter enough';
+    runBtn.disabled = false;
+  }
+}
+
+function updateColdStart() {
+  const banner = document.getElementById('coldBanner');
+  banner.classList.toggle('visible', userSkills.length < 3 && userSkills.length > 0);
+}
+
+// ─────────────────────────────────────────────
+// SUGGESTION CHIPS
+// ─────────────────────────────────────────────
+function renderSuggestions() {
+  const el = document.getElementById('suggestionChips');
+  el.innerHTML = SUGGESTIONS.map(s => `
+    <span class="chip" onclick="addSkill('${s}')">${s}</span>
+  `).join('');
+}
+renderSuggestions();
+
+// ─────────────────────────────────────────────
+// VECTOR VISUALIZER
+// ─────────────────────────────────────────────
+function renderVectorPreview() {
+  const grid = document.getElementById('vectorGrid');
+  if (userSkills.length === 0) {
+    grid.innerHTML = `<div class="placeholder" style="padding:20px;grid-column:1/-1"><div class="placeholder-text" style="font-size:12px;font-family:'JetBrains Mono',monospace">Add skills to see your vector space activate</div></div>`;
+    return;
+  }
+  const vec = tfidfVector(userSkills);
+  const maxVal = Math.max(...vec);
+  const active = VOCAB.map((term, i) => ({ term, val: vec[i], i }))
+                       .filter(x => x.val > 0)
+                       .sort((a,b) => b.val - a.val);
+  const others = VOCAB.map((term,i) => ({ term, val: 0, i }))
+                       .filter(x => !active.find(a => a.term === x.term))
+                       .slice(0, 20);
+  const display = [...active, ...others].slice(0, 60);
+  grid.innerHTML = display.map(({term, val}) => {
+    const pct = maxVal > 0 ? (val / maxVal) * 100 : 0;
+    const isActive = val > 0;
+    return `
+      <div class="vec-cell ${isActive?'active':''}">
+        <div class="vec-term" title="${term}">${term}</div>
+        <div class="vec-val">${val.toFixed(3)}</div>
+        <div class="vec-bar"><div class="vec-bar-fill" style="width:${pct}%"></div></div>
+      </div>
+    `;
+  }).join('');
+}
+
+// ─────────────────────────────────────────────
+// PIPELINE INDICATOR
+// ─────────────────────────────────────────────
+function setPipelineStep(step) {
+  for (let i = 1; i <= 4; i++) {
+    const el = document.getElementById(`pipe-${i}`);
+    el.classList.remove('active','done');
+    if (i < step)  el.classList.add('done');
+    if (i === step) el.classList.add('active');
+  }
+}
+
+// ─────────────────────────────────────────────
+// MAIN ENGINE
+// ─────────────────────────────────────────────
+async function runEngine() {
+  if (userSkills.length < 3) return;
+
+  const runBtn = document.getElementById('runBtn');
+  const loading = document.getElementById('loading');
+  const resultsCards = document.getElementById('resultsCards');
+
+  runBtn.disabled = true;
+  loading.style.display = 'flex';
+  resultsCards.style.display = 'none';
+
+  // Animate pipeline steps
+  setPipelineStep(1);
+  await delay(400);
+  setPipelineStep(2);
+  await delay(500);
+
+  const userVec = tfidfVector(userSkills);
+  const scored = JOB_ROLES.map(role => ({
+    ...role,
+    score: cosineSimilarity(userVec, tfidfVector(role.tags))
+  }));
+
+  await delay(300);
+  setPipelineStep(3);
+  const sorted = [...scored].sort((a,b) => b.score - a.score);
+
+  await delay(300);
+  setPipelineStep(4);
+  const top3 = sorted.slice(0, 3);
+  lastResults = sorted;
+
+  await delay(200);
+
+  loading.style.display = 'none';
+  resultsCards.style.display = 'block';
+  runBtn.disabled = false;
+
+  renderCards(top3);
+  renderFullTable(sorted);
+}
+
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ─────────────────────────────────────────────
+// RENDER CARDS
+// ─────────────────────────────────────────────
+const RANK_COLORS = ['#00E5A0','#4F8EF7','#a78bfa'];
+
+function renderCards(roles) {
+  const el = document.getElementById('resultsCards');
+  el.innerHTML = roles.map((role, idx) => {
+    const rank = idx + 1;
+    const pct = Math.round(role.score * 100);
+    const matched = role.tags.filter(t => userSkills.includes(t.toLowerCase()));
+    const toLearn = role.tags.filter(t => !userSkills.includes(t.toLowerCase())).slice(0,4);
+    const color = RANK_COLORS[idx];
+    const circ = 2 * Math.PI * 20; // r=20
+    const dash = (role.score * circ).toFixed(2);
+    return `
+      <div class="result-card rank-${rank}">
+        <div class="result-top">
+          <div style="flex:1">
+            <div class="result-rank">#${rank} MATCH</div>
+            <div class="result-title" style="margin-top:6px">${role.title}</div>
+          </div>
+          <div class="score-ring">
+            <svg width="52" height="52" viewBox="0 0 52 52">
+              <circle class="score-ring-track" cx="26" cy="26" r="20"/>
+              <circle class="score-ring-fill" cx="26" cy="26" r="20"
+                stroke-dasharray="${circ}"
+                stroke-dashoffset="${(circ - dash)}"
+              />
+            </svg>
+            <div class="score-pct">${pct}%</div>
+          </div>
+        </div>
+        <div class="result-body">
+          ${matched.length > 0 ? `
+            <div class="result-section-label">// YOUR MATCHING SKILLS</div>
+            <div class="skill-tags">
+              ${matched.map(t=>`<span class="skill-tag matched">${t}</span>`).join('')}
+            </div>
+          ` : ''}
+          <div class="result-section-label">// SKILLS TO BUILD</div>
+          <div class="skill-tags">
+            ${toLearn.map(t=>`<span class="skill-tag learn">${t}</span>`).join('')}
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+// ─────────────────────────────────────────────
+// FULL TABLE
+// ─────────────────────────────────────────────
+function renderFullTable(sorted) {
+  const el = document.getElementById('fullTable');
+  const maxScore = sorted[0]?.score || 1;
+  el.innerHTML = `
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Rank</th>
+            <th>Job Role</th>
+            <th>Score</th>
+            <th class="score-bar-cell">Match %</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${sorted.map((r,i) => `
+            <tr>
+              <td><span class="rank-badge">#${i+1}</span></td>
+              <td style="font-weight:600">${r.title}</td>
+              <td style="font-family:'JetBrains Mono',monospace;font-size:12px;color:${i<3?RANK_COLORS[i]:'#6B7280'}">${r.score.toFixed(4)}</td>
+              <td class="score-bar-cell">
+                <span style="font-family:'JetBrains Mono',monospace;font-size:12px">${Math.round(r.score*100)}%</span>
+                <div class="mini-bar">
+                  <div class="mini-bar-fill" style="width:${(r.score/maxScore)*100}%;background:${i<3?`linear-gradient(90deg,${RANK_COLORS[i]},${RANK_COLORS[Math.min(i+1,2)]})`:'#374151'}"></div>
+                </div>
+              </td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+// ─────────────────────────────────────────────
+// TABS
+// ─────────────────────────────────────────────
+function switchTab(name) {
+  document.querySelectorAll('.tab-btn').forEach((b,i) => {
+    b.classList.toggle('active', ['top3','all'][i] === name);
+  });
+  document.querySelectorAll('.tab-pane').forEach(p => {
+    p.classList.toggle('active', p.id === `tab-${name}`);
+  });
+}
+
+// ─────────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────────
+updateCounter();
+</script>
+</body>
+</html>
