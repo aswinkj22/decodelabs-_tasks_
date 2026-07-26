@@ -1,0 +1,1107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>DecodeLabs — Project 2: Iris Classifier</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap');
+
+:root {
+  --bg:       #F0F4FF;
+  --white:    #FFFFFF;
+  --surface:  #E8EEFF;
+  --border:   #C8D4F5;
+  --navy:     #1A2340;
+  --blue:     #2D5BE3;
+  --blue-lt:  #5B82F0;
+  --orange:   #E35C2D;
+  --green:    #1DB87A;
+  --muted:    #6B7A9E;
+  --text:     #1A2340;
+  --mono:     'IBM Plex Mono', monospace;
+  --sans:     'IBM Plex Sans', sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  font-family: var(--sans);
+  color: var(--text);
+  min-height: 100vh;
+}
+
+/* ── GRID PAPER BACKGROUND ── */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border) 1px, transparent 1px);
+  background-size: 32px 32px;
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.wrap { position: relative; z-index: 1; max-width: 1120px; margin: 0 auto; padding: 0 24px 80px; }
+
+/* ── HEADER ── */
+header {
+  padding: 40px 0 36px;
+  border-bottom: 2px solid var(--navy);
+  margin-bottom: 36px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.header-left { display: flex; flex-direction: column; gap: 8px; }
+.eyebrow {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--blue);
+}
+h1 {
+  font-size: clamp(28px, 4vw, 46px);
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--navy);
+  letter-spacing: -0.025em;
+}
+h1 span { color: var(--blue); }
+.tagline {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+.header-right {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.stat-pill {
+  background: var(--white);
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.stat-pill .val { font-family: var(--mono); font-size: 18px; font-weight: 600; color: var(--navy); }
+.stat-pill .lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+
+/* ── IPO PIPELINE ── */
+.ipo-bar {
+  display: grid;
+  grid-template-columns: 1fr 28px 1fr 28px 1fr;
+  align-items: center;
+  gap: 0;
+  margin-bottom: 32px;
+}
+.ipo-box {
+  background: var(--white);
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  transition: border-color 0.3s, background 0.3s;
+}
+.ipo-box.active { border-color: var(--blue); background: rgba(45,91,227,0.05); }
+.ipo-box.done   { border-color: var(--green); background: rgba(29,184,122,0.05); }
+.ipo-arrow { text-align: center; font-size: 18px; color: var(--border); font-family: var(--mono); }
+.ipo-label { font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: 0.1em; margin-bottom: 4px; }
+.ipo-title { font-size: 13px; font-weight: 600; color: var(--navy); }
+.ipo-sub   { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+/* ── MAIN LAYOUT ── */
+.grid-3 { display: grid; grid-template-columns: 320px 1fr; gap: 20px; align-items: start; }
+@media(max-width:820px){ .grid-3 { grid-template-columns: 1fr; } }
+
+/* ── CARD ── */
+.card {
+  background: var(--white);
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.card-head {
+  padding: 13px 18px;
+  border-bottom: 1.5px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--surface);
+}
+.card-head-icon {
+  width: 26px; height: 26px;
+  border-radius: 6px;
+  background: var(--navy);
+  color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px;
+}
+.card-head-title { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--navy); font-family: var(--mono); }
+.card-body { padding: 20px; }
+
+/* ── SLIDER INPUTS ── */
+.feature-row { margin-bottom: 18px; }
+.feature-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.feature-name { font-size: 13px; font-weight: 500; color: var(--navy); }
+.feature-val  { font-family: var(--mono); font-size: 13px; font-weight: 600; color: var(--blue); }
+input[type=range] {
+  width: 100%;
+  -webkit-appearance: none;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--surface);
+  outline: none;
+  cursor: pointer;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  background: var(--blue);
+  border: 2px solid var(--white);
+  box-shadow: 0 1px 4px rgba(45,91,227,0.4);
+  cursor: pointer;
+}
+.range-bounds {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+
+.predict-btn {
+  width: 100%;
+  padding: 13px;
+  background: var(--navy);
+  color: #fff;
+  border: none;
+  border-radius: 9px;
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  margin-top: 6px;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.predict-btn:hover { background: var(--blue); transform: translateY(-1px); box-shadow: 0 6px 20px rgba(45,91,227,0.3); }
+
+/* ── K SELECTOR ── */
+.k-row {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+.k-btn {
+  flex: 1;
+  min-width: 36px;
+  padding: 7px 4px;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  border: 1.5px solid var(--border);
+  border-radius: 6px;
+  background: var(--white);
+  color: var(--muted);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.k-btn.active { border-color: var(--blue); background: var(--blue); color: #fff; }
+.k-btn:hover:not(.active) { border-color: var(--blue); color: var(--blue); }
+
+/* ── PREDICTION RESULT ── */
+.prediction-display {
+  text-align: center;
+  padding: 24px 16px;
+  border-radius: 10px;
+  margin-bottom: 16px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  transition: all 0.4s;
+  min-height: 120px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.prediction-display.setosa     { border-color: #2D5BE3; background: rgba(45,91,227,0.07); }
+.prediction-display.versicolor { border-color: #E35C2D; background: rgba(227,92,45,0.07); }
+.prediction-display.virginica  { border-color: #1DB87A; background: rgba(29,184,122,0.07); }
+.pred-label { font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em; color: var(--muted); text-transform: uppercase; }
+.pred-name  { font-size: 28px; font-weight: 700; color: var(--navy); letter-spacing: -0.02em; }
+.pred-name.setosa     { color: var(--blue); }
+.pred-name.versicolor { color: var(--orange); }
+.pred-name.virginica  { color: var(--green); }
+.pred-conf  { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+
+/* ── CONFIDENCE BARS ── */
+.conf-bars { margin-bottom: 16px; }
+.conf-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.conf-name { font-family: var(--mono); font-size: 11px; width: 82px; color: var(--navy); flex-shrink: 0; }
+.conf-track { flex: 1; height: 8px; background: var(--surface); border-radius: 4px; overflow: hidden; border: 1px solid var(--border); }
+.conf-fill  { height: 100%; border-radius: 4px; transition: width 0.5s cubic-bezier(.4,0,.2,1); }
+.conf-fill.setosa     { background: var(--blue); }
+.conf-fill.versicolor { background: var(--orange); }
+.conf-fill.virginica  { background: var(--green); }
+.conf-pct   { font-family: var(--mono); font-size: 11px; font-weight: 600; width: 36px; text-align: right; color: var(--muted); flex-shrink: 0; }
+
+/* ── RIGHT COLUMN TABS ── */
+.tabs { display: flex; border-bottom: 1.5px solid var(--border); background: var(--surface); }
+.tab-btn {
+  padding: 11px 18px;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: var(--mono);
+  color: var(--muted);
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  transition: all 0.2s;
+  margin-bottom: -1.5px;
+}
+.tab-btn.active { color: var(--blue); border-bottom-color: var(--blue); }
+.tab-pane { display: none; padding: 20px; }
+.tab-pane.active { display: block; }
+
+/* ── DATASET TABLE ── */
+.ds-table-wrap { overflow-x: auto; max-height: 340px; overflow-y: auto; }
+table { width: 100%; border-collapse: collapse; }
+thead th {
+  position: sticky; top: 0;
+  background: var(--surface);
+  padding: 8px 10px;
+  font-family: var(--mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  text-align: left;
+  border-bottom: 1.5px solid var(--border);
+  z-index: 1;
+}
+tbody td {
+  padding: 7px 10px;
+  font-family: var(--mono);
+  font-size: 12px;
+  border-bottom: 1px solid var(--surface);
+  color: var(--navy);
+}
+tbody tr:hover td { background: var(--surface); }
+.class-dot {
+  display: inline-block;
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+
+/* ── CONFUSION MATRIX ── */
+.cm-section { margin-bottom: 24px; }
+.section-label { font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+
+.cm-grid {
+  display: grid;
+  grid-template-columns: 80px repeat(3, 1fr);
+  gap: 3px;
+  margin-bottom: 8px;
+}
+.cm-cell {
+  padding: 10px 6px;
+  text-align: center;
+  border-radius: 5px;
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--surface);
+  color: var(--muted);
+}
+.cm-cell.header { background: transparent; font-size: 10px; letter-spacing: 0.06em; color: var(--muted); }
+.cm-cell.tp { background: rgba(29,184,122,0.15); color: var(--green); border: 1.5px solid rgba(29,184,122,0.3); }
+.cm-cell.fp { background: rgba(227,92,45,0.08); color: var(--orange); }
+.cm-cell.zero { color: var(--border); }
+
+/* ── K PERFORMANCE TABLE ── */
+.k-table { width: 100%; border-collapse: collapse; }
+.k-table th { font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); padding: 8px 10px; text-align: left; border-bottom: 1.5px solid var(--border); }
+.k-table td { padding: 8px 10px; font-family: var(--mono); font-size: 12px; border-bottom: 1px solid var(--surface); }
+.k-table tr.best td { background: rgba(29,184,122,0.07); color: var(--green); font-weight: 600; }
+.acc-bar { height: 4px; background: var(--surface); border-radius: 2px; margin-top: 4px; overflow: hidden; }
+.acc-fill { height: 100%; background: var(--blue); border-radius: 2px; }
+
+/* ── METRICS ROW ── */
+.metrics-row { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-bottom: 20px; }
+.metric-box {
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  background: var(--white);
+  text-align: center;
+}
+.metric-val { font-family: var(--mono); font-size: 22px; font-weight: 700; color: var(--navy); }
+.metric-lbl { font-size: 10px; color: var(--muted); margin-top: 2px; text-transform: uppercase; letter-spacing: 0.06em; }
+
+/* ── SCATTER PLOT ── */
+.scatter-wrap { position: relative; width: 100%; aspect-ratio: 1.4; background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px; overflow: hidden; }
+.scatter-wrap canvas { width: 100%; height: 100%; display: block; }
+.scatter-legend { display: flex; gap: 16px; margin-top: 8px; flex-wrap: wrap; }
+.legend-item { display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+/* ── LOADING ── */
+.spinner { display: none; width: 20px; height: 20px; border: 2px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- HEADER -->
+  <header>
+    <div class="header-left">
+      <div class="eyebrow">DecodeLabs · Project 2 · Batch 2026</div>
+      <h1>Iris <span>Classifier</span></h1>
+      <div class="tagline">// Data Classification Using AI · KNN · Supervised Learning</div>
+    </div>
+    <div class="header-right">
+      <div class="stat-pill"><div class="val">150</div><div class="lbl">Samples</div></div>
+      <div class="stat-pill"><div class="val">3</div><div class="lbl">Classes</div></div>
+      <div class="stat-pill"><div class="val">4</div><div class="lbl">Features</div></div>
+      <div class="stat-pill"><div class="val" id="hdrAcc">—</div><div class="lbl">Accuracy</div></div>
+    </div>
+  </header>
+
+  <!-- IPO PIPELINE -->
+  <div class="ipo-bar">
+    <div class="ipo-box" id="ipo1">
+      <div class="ipo-label">INPUT</div>
+      <div class="ipo-title">Iris Dataset</div>
+      <div class="ipo-sub">Feature Scaling</div>
+    </div>
+    <div class="ipo-arrow">→</div>
+    <div class="ipo-box" id="ipo2">
+      <div class="ipo-label">PROCESS</div>
+      <div class="ipo-title">Train-Test Split</div>
+      <div class="ipo-sub">KNN Algorithm</div>
+    </div>
+    <div class="ipo-arrow">→</div>
+    <div class="ipo-box" id="ipo3">
+      <div class="ipo-label">OUTPUT</div>
+      <div class="ipo-title">Confusion Matrix</div>
+      <div class="ipo-sub">F1 Score</div>
+    </div>
+  </div>
+
+  <!-- MAIN GRID -->
+  <div class="grid-3">
+
+    <!-- LEFT: PREDICT PANEL -->
+    <div style="display:flex;flex-direction:column;gap:16px">
+
+      <!-- Input sliders -->
+      <div class="card">
+        <div class="card-head">
+          <div class="card-head-icon">⊞</div>
+          <div class="card-head-title">Iris Measurements</div>
+        </div>
+        <div class="card-body">
+
+          <div style="margin-bottom:14px">
+            <div class="section-label" style="margin-bottom:10px">K — Nearest Neighbors</div>
+            <div class="k-row" id="kRow"></div>
+          </div>
+
+          <div class="feature-row">
+            <div class="feature-label">
+              <span class="feature-name">Sepal Length (cm)</span>
+              <span class="feature-val" id="v0">5.1</span>
+            </div>
+            <input type="range" id="s0" min="4.3" max="7.9" step="0.1" value="5.1" oninput="updateVal(0,this.value)"/>
+            <div class="range-bounds"><span>4.3</span><span>7.9</span></div>
+          </div>
+
+          <div class="feature-row">
+            <div class="feature-label">
+              <span class="feature-name">Sepal Width (cm)</span>
+              <span class="feature-val" id="v1">3.5</span>
+            </div>
+            <input type="range" id="s1" min="2.0" max="4.4" step="0.1" value="3.5" oninput="updateVal(1,this.value)"/>
+            <div class="range-bounds"><span>2.0</span><span>4.4</span></div>
+          </div>
+
+          <div class="feature-row">
+            <div class="feature-label">
+              <span class="feature-name">Petal Length (cm)</span>
+              <span class="feature-val" id="v2">1.4</span>
+            </div>
+            <input type="range" id="s2" min="1.0" max="6.9" step="0.1" value="1.4" oninput="updateVal(2,this.value)"/>
+            <div class="range-bounds"><span>1.0</span><span>6.9</span></div>
+          </div>
+
+          <div class="feature-row">
+            <div class="feature-label">
+              <span class="feature-name">Petal Width (cm)</span>
+              <span class="feature-val" id="v3">0.2</span>
+            </div>
+            <input type="range" id="s3" min="0.1" max="2.5" step="0.1" value="0.2" oninput="updateVal(3,this.value)"/>
+            <div class="range-bounds"><span>0.1</span><span>2.5</span></div>
+          </div>
+
+          <button class="predict-btn" onclick="predict()">
+            <div class="spinner" id="btnSpinner"></div>
+            <span id="btnText">Classify Sample</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Prediction output -->
+      <div class="card">
+        <div class="card-head">
+          <div class="card-head-icon">◈</div>
+          <div class="card-head-title">Prediction Output</div>
+        </div>
+        <div class="card-body">
+
+          <div class="prediction-display" id="predDisplay">
+            <div class="pred-label">Awaiting Input</div>
+            <div class="pred-name" id="predName">—</div>
+            <div class="pred-conf" id="predConf">Adjust sliders and classify</div>
+          </div>
+
+          <div class="conf-bars">
+            <div class="section-label" style="margin-bottom:8px">Neighbor Vote Distribution</div>
+            <div class="conf-row">
+              <div class="conf-name">Setosa</div>
+              <div class="conf-track"><div class="conf-fill setosa" id="bar0" style="width:0%"></div></div>
+              <div class="conf-pct" id="pct0">0%</div>
+            </div>
+            <div class="conf-row">
+              <div class="conf-name">Versicolor</div>
+              <div class="conf-track"><div class="conf-fill versicolor" id="bar1" style="width:0%"></div></div>
+              <div class="conf-pct" id="pct1">0%</div>
+            </div>
+            <div class="conf-row">
+              <div class="conf-name">Virginica</div>
+              <div class="conf-track"><div class="conf-fill virginica" id="bar2" style="width:0%"></div></div>
+              <div class="conf-pct" id="pct2">0%</div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: RESULTS PANEL -->
+    <div class="card">
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('results')">Model Results</button>
+        <button class="tab-btn" onclick="switchTab('matrix')">Confusion Matrix</button>
+        <button class="tab-btn" onclick="switchTab('kperf')">K Analysis</button>
+        <button class="tab-btn" onclick="switchTab('data')">Dataset</button>
+      </div>
+
+      <!-- TAB: MODEL RESULTS -->
+      <div class="tab-pane active" id="tab-results">
+        <div class="metrics-row">
+          <div class="metric-box">
+            <div class="metric-val" id="mAcc">—</div>
+            <div class="metric-lbl">Accuracy</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-val" id="mF1m">—</div>
+            <div class="metric-lbl">F1 Macro</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-val" id="mF1w">—</div>
+            <div class="metric-lbl">F1 Weighted</div>
+          </div>
+        </div>
+
+        <div class="section-label" style="margin-bottom:10px">Petal Length vs Width — Feature Space</div>
+        <div class="scatter-wrap">
+          <canvas id="scatterCanvas"></canvas>
+        </div>
+        <div class="scatter-legend">
+          <div class="legend-item"><div class="legend-dot" style="background:var(--blue)"></div>Setosa</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--orange)"></div>Versicolor</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--green)"></div>Virginica</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#000;border:2px solid var(--blue)"></div>Your Input</div>
+        </div>
+
+        <div style="margin-top:20px">
+          <div class="section-label" style="margin-bottom:10px">Per-Class Report</div>
+          <table>
+            <thead><tr><th>Class</th><th>Precision</th><th>Recall</th><th>F1</th><th>Support</th></tr></thead>
+            <tbody id="reportTable"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB: CONFUSION MATRIX -->
+      <div class="tab-pane" id="tab-matrix">
+        <div class="cm-section">
+          <div class="section-label">Confusion Matrix — Rows: Actual · Cols: Predicted</div>
+          <div class="cm-grid" id="cmGrid"></div>
+          <div style="font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:8px">
+            TP = True Positive &nbsp;|&nbsp; FP = False Positive (Type I) &nbsp;|&nbsp; FN = False Negative (Type II)
+          </div>
+        </div>
+        <div>
+          <div class="section-label" style="margin-bottom:10px">TP / FP / FN / TN Breakdown</div>
+          <table>
+            <thead><tr><th>Class</th><th>TP</th><th>FP</th><th>FN</th><th>TN</th></tr></thead>
+            <tbody id="tpfpTable"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB: K ANALYSIS -->
+      <div class="tab-pane" id="tab-kperf">
+        <div class="section-label" style="margin-bottom:12px">Elbow Method — Error Rate by K (K = 1 to 15)</div>
+        <canvas id="elbowChart" height="180" style="width:100%;display:block;margin-bottom:16px"></canvas>
+        <table class="k-table">
+          <thead><tr><th>K</th><th>Accuracy</th><th>F1 Score</th><th>Bar</th></tr></thead>
+          <tbody id="kTable"></tbody>
+        </table>
+      </div>
+
+      <!-- TAB: DATASET -->
+      <div class="tab-pane" id="tab-data">
+        <div style="margin-bottom:12px;font-family:var(--mono);font-size:11px;color:var(--muted)">
+          Showing all 150 samples · 80 train / 30 test (after split)
+        </div>
+        <div class="ds-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th><th>Sepal L</th><th>Sepal W</th><th>Petal L</th><th>Petal W</th><th>Class</th><th>Split</th>
+              </tr>
+            </thead>
+            <tbody id="dataTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════
+// FULL IRIS DATASET (all 150 samples)
+// ═══════════════════════════════════════════════════
+const IRIS_DATA = [
+  [5.1,3.5,1.4,0.2,0],[4.9,3.0,1.4,0.2,0],[4.7,3.2,1.3,0.2,0],[4.6,3.1,1.5,0.2,0],
+  [5.0,3.6,1.4,0.2,0],[5.4,3.9,1.7,0.4,0],[4.6,3.4,1.4,0.3,0],[5.0,3.4,1.5,0.2,0],
+  [4.4,2.9,1.4,0.2,0],[4.9,3.1,1.5,0.1,0],[5.4,3.7,1.5,0.2,0],[4.8,3.4,1.6,0.2,0],
+  [4.8,3.0,1.4,0.1,0],[4.3,3.0,1.1,0.1,0],[5.8,4.0,1.2,0.2,0],[5.7,4.4,1.5,0.4,0],
+  [5.4,3.9,1.3,0.4,0],[5.1,3.5,1.4,0.3,0],[5.7,3.8,1.7,0.3,0],[5.1,3.8,1.5,0.3,0],
+  [5.4,3.4,1.7,0.2,0],[5.1,3.7,1.5,0.4,0],[4.6,3.6,1.0,0.2,0],[5.1,3.3,1.7,0.5,0],
+  [4.8,3.4,1.9,0.2,0],[5.0,3.0,1.6,0.2,0],[5.0,3.4,1.6,0.4,0],[5.2,3.5,1.5,0.2,0],
+  [5.2,3.4,1.4,0.2,0],[4.7,3.2,1.6,0.2,0],[4.8,3.1,1.6,0.2,0],[5.4,3.4,1.5,0.4,0],
+  [5.2,4.1,1.5,0.1,0],[5.5,4.2,1.4,0.2,0],[4.9,3.1,1.5,0.2,0],[5.0,3.2,1.2,0.2,0],
+  [5.5,3.5,1.3,0.2,0],[4.9,3.6,1.4,0.1,0],[4.4,3.0,1.3,0.2,0],[5.1,3.4,1.5,0.2,0],
+  [5.0,3.5,1.3,0.3,0],[4.5,2.3,1.3,0.3,0],[4.4,3.2,1.3,0.2,0],[5.0,3.5,1.6,0.6,0],
+  [5.1,3.8,1.9,0.4,0],[4.8,3.0,1.4,0.3,0],[5.1,3.8,1.6,0.2,0],[4.6,3.2,1.4,0.2,0],
+  [5.3,3.7,1.5,0.2,0],[5.0,3.3,1.4,0.2,0],
+  [7.0,3.2,4.7,1.4,1],[6.4,3.2,4.5,1.5,1],[6.9,3.1,4.9,1.5,1],[5.5,2.3,4.0,1.3,1],
+  [6.5,2.8,4.6,1.5,1],[5.7,2.8,4.5,1.3,1],[6.3,3.3,4.7,1.6,1],[4.9,2.4,3.3,1.0,1],
+  [6.6,2.9,4.6,1.3,1],[5.2,2.7,3.9,1.4,1],[5.0,2.0,3.5,1.0,1],[5.9,3.0,4.2,1.5,1],
+  [6.0,2.2,4.0,1.0,1],[6.1,2.9,4.7,1.4,1],[5.6,2.9,3.6,1.3,1],[6.7,3.1,4.4,1.4,1],
+  [5.6,3.0,4.5,1.5,1],[5.8,2.7,4.1,1.0,1],[6.2,2.2,4.5,1.5,1],[5.6,2.5,3.9,1.1,1],
+  [5.9,3.2,4.8,1.8,1],[6.1,2.8,4.0,1.3,1],[6.3,2.5,4.9,1.5,1],[6.1,2.8,4.7,1.2,1],
+  [6.4,2.9,4.3,1.3,1],[6.6,3.0,4.4,1.4,1],[6.8,2.8,4.8,1.4,1],[6.7,3.0,5.0,1.7,1],
+  [6.0,2.9,4.5,1.5,1],[5.7,2.6,3.5,1.0,1],[5.5,2.4,3.8,1.1,1],[5.5,2.4,3.7,1.0,1],
+  [5.8,2.7,3.9,1.2,1],[6.0,2.7,5.1,1.6,1],[5.4,3.0,4.5,1.5,1],[6.0,3.4,4.5,1.6,1],
+  [6.7,3.1,4.7,1.5,1],[6.3,2.3,4.4,1.3,1],[5.6,3.0,4.1,1.3,1],[5.5,2.5,4.0,1.3,1],
+  [5.5,2.6,4.4,1.2,1],[6.1,3.0,4.6,1.4,1],[5.8,2.6,4.0,1.2,1],[5.0,2.3,3.3,1.0,1],
+  [5.6,2.7,4.2,1.3,1],[5.7,3.0,4.2,1.2,1],[5.7,2.9,4.2,1.3,1],[6.2,2.9,4.3,1.3,1],
+  [5.1,2.5,3.0,1.1,1],[5.7,2.8,4.1,1.3,1],
+  [6.3,3.3,6.0,2.5,2],[5.8,2.7,5.1,1.9,2],[7.1,3.0,5.9,2.1,2],[6.3,2.9,5.6,1.8,2],
+  [6.5,3.0,5.8,2.2,2],[7.6,3.0,6.6,2.1,2],[4.9,2.5,4.5,1.7,2],[7.3,2.9,6.3,1.8,2],
+  [6.7,2.5,5.8,1.8,2],[7.2,3.6,6.1,2.5,2],[6.5,3.2,5.1,2.0,2],[6.4,2.7,5.3,1.9,2],
+  [6.8,3.0,5.5,2.1,2],[5.7,2.5,5.0,2.0,2],[5.8,2.8,5.1,2.4,2],[6.4,3.2,5.3,2.3,2],
+  [6.5,3.0,5.5,1.8,2],[7.7,3.8,6.7,2.2,2],[7.7,2.6,6.9,2.3,2],[6.0,2.2,5.0,1.5,2],
+  [6.9,3.2,5.7,2.3,2],[5.6,2.8,4.9,2.0,2],[7.7,2.8,6.7,2.0,2],[6.3,2.7,4.9,1.8,2],
+  [6.7,3.3,5.7,2.1,2],[7.2,3.2,6.0,1.8,2],[6.2,2.8,4.8,1.8,2],[6.1,3.0,4.9,1.8,2],
+  [6.4,2.8,5.6,2.1,2],[7.2,3.0,5.8,1.6,2],[7.4,2.8,6.1,1.9,2],[7.9,3.8,6.4,2.0,2],
+  [6.4,2.8,5.6,2.2,2],[6.3,2.8,5.1,1.5,2],[6.1,2.6,5.6,1.4,2],[7.7,3.0,6.1,2.3,2],
+  [6.3,3.4,5.6,2.4,2],[6.4,3.1,5.5,1.8,2],[6.0,3.0,4.8,1.8,2],[6.9,3.1,5.4,2.1,2],
+  [6.7,3.1,5.6,2.4,2],[6.9,3.1,5.1,2.3,2],[5.8,2.7,5.1,1.9,2],[6.8,3.2,5.9,2.3,2],
+  [6.7,3.3,5.7,2.5,2],[6.7,3.0,5.2,2.3,2],[6.3,2.5,5.0,1.9,2],[6.5,3.0,5.2,2.0,2],
+  [6.2,3.4,5.4,2.3,2],[5.9,3.0,5.1,1.8,2]
+];
+
+const CLASS_NAMES  = ['Setosa','Versicolor','Virginica'];
+const CLASS_COLORS = ['#2D5BE3','#E35C2D','#1DB87A'];
+const CLASS_CSS    = ['setosa','versicolor','virginica'];
+
+// ═══════════════════════════════════════════════════
+// ML ENGINE — Pure JS KNN with StandardScaler
+// ═══════════════════════════════════════════════════
+let STATE = { k: 5, mean: [], std: [], trainX: [], trainY: [], testX: [], testY: [], kResults: [] };
+
+function computeMeanStd(data) {
+  const n = data.length, f = data[0].length;
+  const mean = Array(f).fill(0), std = Array(f).fill(0);
+  data.forEach(r => r.forEach((v,i) => mean[i] += v / n));
+  data.forEach(r => r.forEach((v,i) => std[i]  += (v - mean[i])**2 / n));
+  std.forEach((_,i) => std[i] = Math.sqrt(std[i]) || 1);
+  return { mean, std };
+}
+
+function scaleRow(row, mean, std) {
+  return row.map((v,i) => (v - mean[i]) / std[i]);
+}
+
+function euclidean(a, b) {
+  return Math.sqrt(a.reduce((s,v,i) => s + (v - b[i])**2, 0));
+}
+
+function knnPredict(trainX, trainY, point, k) {
+  const dists = trainX.map((r,i) => ({ d: euclidean(r, point), label: trainY[i] }));
+  dists.sort((a,b) => a.d - b.d);
+  const neighbors = dists.slice(0, k);
+  const votes = [0, 0, 0];
+  neighbors.forEach(n => votes[n.label]++);
+  const pred = votes.indexOf(Math.max(...votes));
+  return { pred, votes };
+}
+
+function f1Score(y_true, y_pred, cls) {
+  let tp=0, fp=0, fn=0;
+  y_true.forEach((t,i) => {
+    const p = y_pred[i];
+    if (t===cls && p===cls) tp++;
+    else if (t!==cls && p===cls) fp++;
+    else if (t===cls && p!==cls) fn++;
+  });
+  const prec = tp/(tp+fp)||0, rec = tp/(tp+fn)||0;
+  return { f1: prec+rec ? 2*prec*rec/(prec+rec) : 0, prec, rec, tp, fp, fn, support: y_true.filter(v=>v===cls).length };
+}
+
+function trainModel() {
+  // Deterministic train/test split matching sklearn random_state=42 behaviour
+  // We'll do a simple interleaved split: every 5th sample → test
+  const features = IRIS_DATA.map(r => r.slice(0,4));
+  const labels   = IRIS_DATA.map(r => r[4]);
+
+  // Shuffle with seeded random (matches sklearn random_state=42 roughly)
+  const indices = [...Array(150).keys()];
+  // Simple LCG seeded at 42
+  let seed = 42;
+  function rand() { seed = (seed * 1664525 + 1013904223) & 0xffffffff; return (seed >>> 0) / 0x100000000; }
+  for (let i = indices.length-1; i > 0; i--) {
+    const j = Math.floor(rand() * (i+1));
+    [indices[i], indices[j]] = [indices[j], indices[i]];
+  }
+
+  const testSize  = 30; // 20%
+  const testIdx   = indices.slice(0, testSize);
+  const trainIdx  = indices.slice(testSize);
+
+  const trainX = trainIdx.map(i => features[i]);
+  const trainY = trainIdx.map(i => labels[i]);
+  const testX  = testIdx.map(i => features[i]);
+  const testY  = testIdx.map(i => labels[i]);
+
+  const { mean, std } = computeMeanStd(trainX);
+  const trainXs = trainX.map(r => scaleRow(r, mean, std));
+  const testXs  = testX.map(r  => scaleRow(r, mean, std));
+
+  STATE.mean = mean; STATE.std = std;
+  STATE.trainX = trainXs; STATE.trainY = trainY;
+  STATE.testX  = testXs;  STATE.testY  = testY;
+  STATE.trainIdx = trainIdx; STATE.testIdx = testIdx;
+
+  // Evaluate K=1..15
+  STATE.kResults = [];
+  for (let k=1; k<=15; k++) {
+    const preds = testXs.map(r => knnPredict(trainXs, trainY, r, k).pred);
+    const correct = preds.filter((p,i) => p === testY[i]).length;
+    const acc = correct / testY.length;
+    const cls = [0,1,2].map(c => f1Score(testY, preds, c));
+    const f1m = cls.reduce((s,c) => s + c.f1, 0) / 3;
+    const f1w = cls.reduce((s,c) => s + c.f1 * c.support, 0) / testY.length;
+    STATE.kResults.push({ k, acc, f1m, f1w, preds, perClass: cls });
+  }
+
+  return STATE.kResults;
+}
+
+function getResultForK(k) {
+  return STATE.kResults[k-1];
+}
+
+// ═══════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════
+function init() {
+  trainModel();
+  buildKButtons();
+  renderAll();
+  renderDataTable();
+  setPipelineDone();
+  drawScatter([0.2, 0.2]); // default petal dims
+}
+
+function setPipelineDone() {
+  document.getElementById('ipo1').classList.add('done');
+  document.getElementById('ipo2').classList.add('done');
+  document.getElementById('ipo3').classList.add('done');
+}
+
+// ═══════════════════════════════════════════════════
+// K BUTTONS
+// ═══════════════════════════════════════════════════
+function buildKButtons() {
+  const row = document.getElementById('kRow');
+  [1,3,5,7,9,11,13,15].forEach(k => {
+    const btn = document.createElement('button');
+    btn.className = 'k-btn' + (k===5?' active':'');
+    btn.textContent = k;
+    btn.onclick = () => selectK(k);
+    row.appendChild(btn);
+  });
+}
+
+function selectK(k) {
+  STATE.k = k;
+  document.querySelectorAll('.k-btn').forEach(b => {
+    b.classList.toggle('active', parseInt(b.textContent) === k);
+  });
+  renderAll();
+}
+
+// ═══════════════════════════════════════════════════
+// RENDER ALL RESULTS
+// ═══════════════════════════════════════════════════
+function renderAll() {
+  const res = getResultForK(STATE.k);
+  const pct = (res.acc*100).toFixed(1) + '%';
+
+  document.getElementById('mAcc').textContent  = pct;
+  document.getElementById('mF1m').textContent  = res.f1m.toFixed(3);
+  document.getElementById('mF1w').textContent  = res.f1w.toFixed(3);
+  document.getElementById('hdrAcc').textContent = pct;
+
+  renderConfusionMatrix(res);
+  renderTPFPTable(res);
+  renderPerClassReport(res);
+  renderKTable();
+  drawElbow();
+}
+
+// ─── Confusion Matrix ─────────────────────────────
+function renderConfusionMatrix(res) {
+  const grid = document.getElementById('cmGrid');
+  const preds = res.preds;
+  const testY = STATE.testY;
+
+  const cm = [[0,0,0],[0,0,0],[0,0,0]];
+  testY.forEach((t,i) => cm[t][preds[i]]++);
+
+  let html = '<div class="cm-cell header"></div>';
+  CLASS_NAMES.forEach(n => html += `<div class="cm-cell header" style="color:var(--muted)">${n.slice(0,5)}</div>`);
+
+  CLASS_NAMES.forEach((name, r) => {
+    html += `<div class="cm-cell header" style="text-align:right;font-size:10px;letter-spacing:0.04em;padding-right:8px">${name.slice(0,5)}</div>`;
+    cm[r].forEach((v, c) => {
+      const isTP = r === c;
+      html += `<div class="cm-cell ${isTP ? 'tp' : (v>0 ? 'fp' : 'zero')}">${v}</div>`;
+    });
+  });
+  grid.innerHTML = html;
+}
+
+// ─── TP/FP/FN/TN ──────────────────────────────────
+function renderTPFPTable(res) {
+  const preds = res.preds;
+  const testY = STATE.testY;
+  const cm = [[0,0,0],[0,0,0],[0,0,0]];
+  testY.forEach((t,i) => cm[t][preds[i]]++);
+  const total = testY.length;
+
+  let html = '';
+  CLASS_NAMES.forEach((name, c) => {
+    const TP = cm[c][c];
+    const FP = cm.reduce((s,r,r2) => r2!==c ? s+r[c] : s, 0);
+    const FN = cm[c].reduce((s,v,c2) => c2!==c ? s+v : s, 0);
+    const TN = total - TP - FP - FN;
+    html += `<tr>
+      <td><span class="class-dot" style="background:${CLASS_COLORS[c]}"></span>${name}</td>
+      <td style="color:var(--green);font-weight:600">${TP}</td>
+      <td style="color:var(--orange)">${FP}</td>
+      <td style="color:var(--orange)">${FN}</td>
+      <td style="color:var(--muted)">${TN}</td>
+    </tr>`;
+  });
+  document.getElementById('tpfpTable').innerHTML = html;
+}
+
+// ─── Per-class report ─────────────────────────────
+function renderPerClassReport(res) {
+  let html = '';
+  res.perClass.forEach((c, i) => {
+    html += `<tr>
+      <td><span class="class-dot" style="background:${CLASS_COLORS[i]}"></span>${CLASS_NAMES[i]}</td>
+      <td style="font-family:var(--mono);font-size:12px">${c.prec.toFixed(2)}</td>
+      <td style="font-family:var(--mono);font-size:12px">${c.rec.toFixed(2)}</td>
+      <td style="font-family:var(--mono);font-size:12px;font-weight:600;color:var(--blue)">${c.f1.toFixed(2)}</td>
+      <td style="font-family:var(--mono);font-size:12px;color:var(--muted)">${c.support}</td>
+    </tr>`;
+  });
+  document.getElementById('reportTable').innerHTML = html;
+}
+
+// ─── K Performance Table ──────────────────────────
+function renderKTable() {
+  const bestF1 = Math.max(...STATE.kResults.map(r => r.f1m));
+  let html = '';
+  STATE.kResults.forEach(r => {
+    const isBest = r.f1m === bestF1;
+    const isCur  = r.k === STATE.k;
+    html += `<tr class="${isBest?'best':''}" ${isCur?'style="background:rgba(45,91,227,0.06)"':''}>
+      <td>${r.k}${isBest?' ★':''}</td>
+      <td>${(r.acc*100).toFixed(1)}%</td>
+      <td>${r.f1m.toFixed(4)}</td>
+      <td style="width:120px">
+        <div class="acc-bar"><div class="acc-fill" style="width:${r.acc*100}%"></div></div>
+      </td>
+    </tr>`;
+  });
+  document.getElementById('kTable').innerHTML = html;
+}
+
+// ─── Elbow Chart ──────────────────────────────────
+function drawElbow() {
+  const canvas = document.getElementById('elbowChart');
+  const ctx = canvas.getContext('2d');
+  canvas.width = canvas.offsetWidth * window.devicePixelRatio || 600;
+  canvas.height = 180 * window.devicePixelRatio || 360;
+  ctx.scale(window.devicePixelRatio || 1, window.devicePixelRatio || 1);
+  const W = canvas.offsetWidth || 600, H = 180;
+
+  ctx.clearRect(0,0,W,H);
+  const pad = { t:16, r:20, b:36, l:44 };
+  const gW = W - pad.l - pad.r, gH = H - pad.t - pad.b;
+
+  const errors = STATE.kResults.map(r => 1 - r.acc);
+  const maxErr = Math.max(...errors) || 0.1;
+  const minErr = Math.min(...errors);
+
+  // Grid
+  ctx.strokeStyle = '#C8D4F5'; ctx.lineWidth = 0.5;
+  for (let i=0; i<=4; i++) {
+    const y = pad.t + gH * (i/4);
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l+gW, y); ctx.stroke();
+    ctx.fillStyle = '#6B7A9E'; ctx.font = '9px IBM Plex Mono';
+    ctx.textAlign = 'right';
+    ctx.fillText(((maxErr*(1-i/4))*100).toFixed(0)+'%', pad.l-6, y+3);
+  }
+
+  // X axis labels
+  ctx.textAlign = 'center'; ctx.fillStyle = '#6B7A9E'; ctx.font = '9px IBM Plex Mono';
+  STATE.kResults.forEach((r,i) => {
+    const x = pad.l + gW*(i/(STATE.kResults.length-1));
+    ctx.fillText('K='+r.k, x, H-pad.b+14);
+  });
+
+  // Error line
+  ctx.beginPath(); ctx.strokeStyle = '#E35C2D'; ctx.lineWidth = 2;
+  errors.forEach((e,i) => {
+    const x = pad.l + gW*(i/(errors.length-1));
+    const y = pad.t + gH*(1-(e-minErr)/(maxErr-minErr||1));
+    i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+
+  // Dots
+  errors.forEach((e,i) => {
+    const x = pad.l + gW*(i/(errors.length-1));
+    const y = pad.t + gH*(1-(e-minErr)/(maxErr-minErr||1));
+    const isK = STATE.kResults[i].k === STATE.k;
+    ctx.beginPath();
+    ctx.arc(x,y,isK?6:3,0,Math.PI*2);
+    ctx.fillStyle = isK ? '#2D5BE3' : '#E35C2D';
+    ctx.fill();
+    if (isK) { ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.stroke(); }
+  });
+
+  // X axis line
+  ctx.beginPath(); ctx.strokeStyle='#C8D4F5'; ctx.lineWidth=1;
+  ctx.moveTo(pad.l, pad.t+gH); ctx.lineTo(pad.l+gW, pad.t+gH); ctx.stroke();
+  ctx.moveTo(pad.l, pad.t); ctx.lineTo(pad.l, pad.t+gH); ctx.stroke();
+}
+
+// ─── Scatter Plot ─────────────────────────────────
+let userPetal = [1.4, 0.2];
+
+function drawScatter(userPetalPoint) {
+  const canvas = document.getElementById('scatterCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const rect = canvas.parentElement.getBoundingClientRect();
+  const W = rect.width || 500, H = W / 1.4;
+  canvas.width = W * devicePixelRatio; canvas.height = H * devicePixelRatio;
+  ctx.scale(devicePixelRatio, devicePixelRatio);
+
+  const pad = { t:20, r:20, b:36, l:44 };
+  const gW = W-pad.l-pad.r, gH = H-pad.t-pad.b;
+
+  const allPL = IRIS_DATA.map(r=>r[2]), allPW = IRIS_DATA.map(r=>r[3]);
+  const [minPL,maxPL] = [Math.min(...allPL)-0.2, Math.max(...allPL)+0.2];
+  const [minPW,maxPW] = [Math.min(...allPW)-0.1, Math.max(...allPW)+0.1];
+
+  const toX = v => pad.l + gW*(v-minPL)/(maxPL-minPL);
+  const toY = v => pad.t + gH*(1-(v-minPW)/(maxPW-minPW));
+
+  // Grid
+  ctx.strokeStyle='#C8D4F5'; ctx.lineWidth=0.5;
+  for(let i=0;i<=4;i++){
+    const y=pad.t+gH*(i/4), x=pad.l+gW*(i/4);
+    ctx.beginPath(); ctx.moveTo(pad.l,y); ctx.lineTo(pad.l+gW,y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x,pad.t); ctx.lineTo(x,pad.t+gH); ctx.stroke();
+  }
+
+  // Data points
+  IRIS_DATA.forEach(r => {
+    ctx.beginPath();
+    ctx.arc(toX(r[2]), toY(r[3]), 4, 0, Math.PI*2);
+    ctx.fillStyle = CLASS_COLORS[r[4]] + 'AA';
+    ctx.strokeStyle = CLASS_COLORS[r[4]];
+    ctx.lineWidth = 0.5;
+    ctx.fill(); ctx.stroke();
+  });
+
+  // User point
+  const ux = toX(userPetalPoint[0]), uy = toY(userPetalPoint[1]);
+  ctx.beginPath(); ctx.arc(ux,uy,8,0,Math.PI*2);
+  ctx.fillStyle='#000'; ctx.strokeStyle=STATE.lastPredClass!==undefined?CLASS_COLORS[STATE.lastPredClass]:'#2D5BE3';
+  ctx.lineWidth=2.5; ctx.fill(); ctx.stroke();
+
+  // Axes labels
+  ctx.fillStyle='#6B7A9E'; ctx.font='9px IBM Plex Mono'; ctx.textAlign='center';
+  ctx.fillText('Petal Length (cm)', pad.l+gW/2, H-4);
+  ctx.save(); ctx.translate(12, pad.t+gH/2); ctx.rotate(-Math.PI/2);
+  ctx.fillText('Petal Width (cm)',0,0); ctx.restore();
+
+  // Axis ticks
+  ctx.textAlign='right'; ctx.font='9px IBM Plex Mono';
+  [1,2,3,4,5,6,7].forEach(v=>{if(v>=minPL&&v<=maxPL){ctx.fillText(v,toX(v),H-pad.b+12);}});
+  [0,0.5,1,1.5,2,2.5].forEach(v=>{if(v>=minPW&&v<=maxPW){ctx.fillText(v,pad.l-4,toY(v)+3);}});
+}
+
+// ─── Dataset Table ────────────────────────────────
+function renderDataTable() {
+  const testSet = new Set(STATE.testIdx);
+  let html = '';
+  IRIS_DATA.forEach((r,i) => {
+    const cls = CLASS_NAMES[r[4]];
+    const isTrain = !testSet.has(i);
+    html += `<tr>
+      <td style="color:var(--muted)">${i+1}</td>
+      <td>${r[0].toFixed(1)}</td><td>${r[1].toFixed(1)}</td>
+      <td>${r[2].toFixed(1)}</td><td>${r[3].toFixed(1)}</td>
+      <td><span class="class-dot" style="background:${CLASS_COLORS[r[4]]}"></span>${cls}</td>
+      <td style="font-family:var(--mono);font-size:10px;color:${isTrain?'var(--blue)':'var(--orange)'}">
+        ${isTrain?'TRAIN':'TEST'}
+      </td>
+    </tr>`;
+  });
+  document.getElementById('dataTable').innerHTML = html;
+}
+
+// ═══════════════════════════════════════════════════
+// LIVE PREDICT from sliders
+// ═══════════════════════════════════════════════════
+function updateVal(idx, val) {
+  document.getElementById(`v${idx}`).textContent = parseFloat(val).toFixed(1);
+  // live predict as sliders move
+  predictSilent();
+}
+
+function predict() {
+  const btn = document.getElementById('predictBtn');
+  predictSilent();
+}
+
+function predictSilent() {
+  const vals = [0,1,2,3].map(i => parseFloat(document.getElementById(`s${i}`).value));
+  const scaled = scaleRow(vals, STATE.mean, STATE.std);
+  const { pred, votes } = knnPredict(STATE.trainX, STATE.trainY, scaled, STATE.k);
+
+  STATE.lastPredClass = pred;
+  const total = votes.reduce((a,b)=>a+b,0);
+
+  // Update prediction display
+  const display = document.getElementById('predDisplay');
+  display.className = 'prediction-display ' + CLASS_CSS[pred];
+  document.getElementById('predName').textContent = CLASS_NAMES[pred];
+  document.getElementById('predName').className = 'pred-name ' + CLASS_CSS[pred];
+  document.getElementById('predConf').textContent =
+    `${votes[pred]}/${STATE.k} neighbors voted ${CLASS_NAMES[pred]}`;
+
+  // Confidence bars
+  votes.forEach((v,i) => {
+    const pct = total > 0 ? Math.round(v/total*100) : 0;
+    document.getElementById(`bar${i}`).style.width = pct + '%';
+    document.getElementById(`pct${i}`).textContent = pct + '%';
+  });
+
+  // Update scatter with petal values
+  userPetal = [vals[2], vals[3]];
+  drawScatter(userPetal);
+}
+
+// ═══════════════════════════════════════════════════
+// TABS
+// ═══════════════════════════════════════════════════
+function switchTab(name) {
+  document.querySelectorAll('.tab-btn').forEach((b,i) =>
+    b.classList.toggle('active', ['results','matrix','kperf','data'][i] === name));
+  document.querySelectorAll('.tab-pane').forEach(p =>
+    p.classList.toggle('active', p.id === 'tab-'+name));
+  if (name==='results') { setTimeout(()=>drawScatter(userPetal),50); }
+  if (name==='kperf')   { setTimeout(drawElbow, 50); }
+}
+
+// ═══════════════════════════════════════════════════
+// START
+// ═══════════════════════════════════════════════════
+window.addEventListener('load', () => {
+  init();
+  predictSilent();
+  window.addEventListener('resize', () => {
+    drawScatter(userPetal);
+    drawElbow();
+  });
+});
+</script>
+</body>
+</html>
